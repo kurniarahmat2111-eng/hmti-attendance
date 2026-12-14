@@ -2,28 +2,19 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('members', function (Blueprint $table) {
-            $table->foreignId('user_id')
-                ->nullable()
-                ->unique()
-                ->constrained('users')
-                ->nullOnDelete();
-        });
+        // Kolom user_id sudah ditambahkan oleh migrasi sebelumnya.
+        // Tidak perlu menambahkannya kembali.
     }
 
     public function down(): void
     {
-        Schema::table('members', function (Blueprint $table) {
-            $table->dropForeign(['user_id']);
-            $table->dropUnique(['user_id']);
-            $table->dropColumn('user_id');
-        });
+        // Jangan menghapus user_id karena dikelola
+        // oleh migrasi 2026_12_13_155147.
     }
 };
