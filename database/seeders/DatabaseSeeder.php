@@ -14,7 +14,7 @@ class DatabaseSeeder extends Seeder
             ['email' => 'admin@hmti-attendance.local'],
             [
                 'name' => 'Administrator HMTI',
-                'password' => Hash::make('GantiPasswordAdmin123!'),
+                'password' => Hash::make('HMTIAdmin2026!'),
                 'role' => 'admin',
                 'must_change_password' => false,
             ]
