@@ -17,6 +17,7 @@ use App\Http\Controllers\Admin\ManagementPeriodController;
 use App\Http\Controllers\Admin\PositionController;
 use App\Http\Controllers\Admin\ManagementMemberController;
 use App\Http\Controllers\Admin\DutyScheduleController;
+use App\Http\Controllers\Admin\DutyAttendanceSessionController;
 use App\Http\Controllers\Admin\OrganizationStructureController;
 
 
@@ -41,6 +42,7 @@ Route::get('/verify/{token}', [MemberController::class, 'verify'])
 // ROUTE MEMBER
 // ==========================================
 
+
 Route::middleware([
     'auth',
     'member',
@@ -50,7 +52,19 @@ Route::middleware([
     Route::get('/member/dashboard', [MemberDashboardController::class, 'index'])
         ->name('member.dashboard');
 
+    // Scanner Absensi Piket
+    Route::get(
+        '/member/duty-scanner',
+        [\App\Http\Controllers\MemberDutyAttendanceController::class, 'index']
+    )->name('member.duty-scanner');
+
+    Route::post(
+        '/member/duty-scanner/scan',
+        [\App\Http\Controllers\MemberDutyAttendanceController::class, 'scan']
+    )->name('member.duty-scanner.scan');
+
 });
+
 
 
 // ==========================================
@@ -149,6 +163,31 @@ Route::middleware(['auth', 'admin'])->group(function () {
     Route::resource('duty-schedules', DutyScheduleController::class)
         ->except(['show'])
         ->names('admin.duty-schedules');
+
+
+    // --------------------------------------
+    // SESI QR ABSENSI PIKET
+    // --------------------------------------
+
+    Route::get(
+        '/duty-schedules/{dutySchedule}/attendance-session',
+        [DutyAttendanceSessionController::class, 'show']
+    )->name('admin.duty-schedules.session.show');
+
+    Route::post(
+        '/duty-schedules/{dutySchedule}/attendance-session/start',
+        [DutyAttendanceSessionController::class, 'start']
+    )->name('admin.duty-schedules.session.start');
+
+    Route::post(
+        '/duty-schedules/{dutySchedule}/attendance-session/refresh',
+        [DutyAttendanceSessionController::class, 'refreshToken']
+    )->name('admin.duty-schedules.session.refresh');
+
+    Route::post(
+        '/duty-schedules/{dutySchedule}/attendance-session/close',
+        [DutyAttendanceSessionController::class, 'close']
+    )->name('admin.duty-schedules.session.close');
 
 
     // --------------------------------------

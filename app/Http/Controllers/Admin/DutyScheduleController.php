@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Department;
 use App\Models\DutySchedule;
 use App\Models\ManagementMember;
 use App\Models\ManagementPeriod;
@@ -12,42 +13,35 @@ use Illuminate\View\View;
 
 class DutyScheduleController extends Controller
 {
-    public function index(): View
-    {
-        $dutySchedules = DutySchedule::with([
-            'managementPeriod',
-            'managementMember.member',
-            'managementMember.position',
-            'dutyAttendance',
-        ])
-            ->orderByDesc('duty_date')
-            ->paginate(10);
 
-        return view('admin.duty-schedules.index', compact('dutySchedules'));
-    }
+public function index(): View
+{
+    $dutySchedules = DutySchedule::with([
+        'managementPeriod',
+        'department.managementMembers.member',
+        'managementMember.member',
+        'managementMember.position',
+        'dutyAttendances',
+        'dutyAttendance',
+    ])
+        ->orderByDesc('duty_date')
+        ->paginate(10);
+
+    return view('admin.duty-schedules.index', compact('dutySchedules'));
+}
+
 
     public function create(): View
     {
         $periods = ManagementPeriod::orderByDesc('start_date')->get();
 
-        $managementMembers = ManagementMember::with([
-            'member',
-            'position',
-            'managementPeriod',
-        ])
-            ->where('is_active', true)
-            ->whereHas('managementPeriod', function ($query) {
-                $query->where('is_active', true);
-            })
-            ->whereHas('member', function ($query) {
-                $query->where('membership_status', 'active');
-            })
-            ->orderBy('management_period_id')
+        $departments = Department::where('is_active', true)
+            ->orderBy('name')
             ->get();
 
         return view('admin.duty-schedules.create', compact(
             'periods',
-            'managementMembers'
+            'departments'
         ));
     }
 
@@ -55,7 +49,7 @@ class DutyScheduleController extends Controller
     {
         $validated = $request->validate([
             'management_period_id' => ['required', 'exists:management_periods,id'],
-            'management_member_id' => ['required', 'exists:management_members,id'],
+            'department_id' => ['required', 'exists:departments,id'],
             'duty_date' => ['required', 'date'],
             'start_time' => ['required', 'date_format:H:i'],
             'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
@@ -64,37 +58,46 @@ class DutyScheduleController extends Controller
             'status' => ['required', 'in:scheduled,completed,cancelled'],
         ]);
 
-        $managementMember = ManagementMember::findOrFail(
-            $validated['management_member_id']
+        $period = ManagementPeriod::findOrFail(
+            $validated['management_period_id']
         );
 
-        if (
-            $managementMember->management_period_id !=
-            $validated['management_period_id']
-        ) {
+        $department = Department::where('is_active', true)
+            ->findOrFail($validated['department_id']);
+
+        $hasMembers = ManagementMember::where(
+            'management_period_id',
+            $period->id
+        )
+            ->where('department_id', $department->id)
+            ->where('is_active', true)
+            ->whereHas('member', function ($query) {
+                $query->where('membership_status', 'active');
+            })
+            ->exists();
+
+        if (!$hasMembers) {
             return back()->withInput()->withErrors([
-                'management_member_id' =>
-                    'Anggota pengurus tidak sesuai dengan periode yang dipilih.',
+                'department_id' =>
+                    'Departemen ini belum memiliki anggota aktif pada periode tersebut.',
             ]);
         }
 
-        if (!$managementMember->is_active) {
-            return back()->withInput()->withErrors([
-                'management_member_id' =>
-                    'Anggota pengurus tidak aktif dan tidak dapat dijadwalkan.',
-            ]);
-        }
-
-        DutySchedule::create($validated);
+        DutySchedule::create([
+            ...$validated,
+            'management_member_id' => null,
+        ]);
 
         return redirect()
             ->route('admin.duty-schedules.index')
-            ->with('success', 'Jadwal piket berhasil ditambahkan.');
+            ->with('success', 'Jadwal piket departemen berhasil ditambahkan.');
     }
 
     public function edit(DutySchedule $dutySchedule): View
     {
         $periods = ManagementPeriod::orderByDesc('start_date')->get();
+
+        $departments = Department::orderBy('name')->get();
 
         $managementMembers = ManagementMember::with([
             'member',
@@ -111,55 +114,70 @@ class DutyScheduleController extends Controller
         return view('admin.duty-schedules.edit', compact(
             'dutySchedule',
             'periods',
+            'departments',
             'managementMembers'
         ));
     }
 
-    public function update(
-        Request $request,
-        DutySchedule $dutySchedule
-    ): RedirectResponse {
-        $validated = $request->validate([
-            'management_period_id' => ['required', 'exists:management_periods,id'],
-            'management_member_id' => ['required', 'exists:management_members,id'],
-            'duty_date' => ['required', 'date'],
-            'start_time' => ['required', 'date_format:H:i'],
-            'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
-            'location' => ['nullable', 'string', 'max:255'],
-            'notes' => ['nullable', 'string'],
-            'status' => ['required', 'in:scheduled,completed,cancelled'],
-        ]);
 
-        $managementMember = ManagementMember::findOrFail(
-            $validated['management_member_id']
-        );
+public function update(
+    Request $request,
+    DutySchedule $dutySchedule
+): RedirectResponse {
+    $isDepartmentSchedule = !is_null($dutySchedule->department_id);
 
-        if (
-            $managementMember->management_period_id !=
+    $validated = $request->validate([
+        'management_period_id' => ['required', 'exists:management_periods,id'],
+        'department_id' => $isDepartmentSchedule
+            ? ['required', 'exists:departments,id']
+            : ['nullable', 'exists:departments,id'],
+        'duty_date' => ['required', 'date'],
+        'start_time' => ['required', 'date_format:H:i'],
+        'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
+        'location' => ['nullable', 'string', 'max:255'],
+        'notes' => ['nullable', 'string'],
+        'status' => ['required', 'in:scheduled,completed,cancelled'],
+    ]);
+
+    // Jadwal individu lama tetap menggunakan periode dan anggota semula.
+    if (!$isDepartmentSchedule) {
+        $validated['management_period_id'] = $dutySchedule->management_period_id;
+        $validated['department_id'] = null;
+        $validated['management_member_id'] = $dutySchedule->management_member_id;
+    } else {
+        $department = Department::where(function ($query) use ($dutySchedule) {
+            $query->where('is_active', true)
+                ->orWhere('id', $dutySchedule->department_id);
+        })->findOrFail($validated['department_id']);
+
+        $hasMembers = ManagementMember::where(
+            'management_period_id',
             $validated['management_period_id']
-        ) {
+        )
+            ->where('department_id', $department->id)
+            ->where('is_active', true)
+            ->whereHas('member', function ($query) {
+                $query->where('membership_status', 'active');
+            })
+            ->exists();
+
+        if (!$hasMembers) {
             return back()->withInput()->withErrors([
-                'management_member_id' =>
-                    'Anggota pengurus tidak sesuai dengan periode yang dipilih.',
+                'department_id' =>
+                    'Departemen ini belum memiliki anggota aktif pada periode tersebut.',
             ]);
         }
 
-        if (
-            !$managementMember->is_active &&
-            $managementMember->id != $dutySchedule->management_member_id
-        ) {
-            return back()->withInput()->withErrors([
-                'management_member_id' =>
-                    'Anggota pengurus tidak aktif dan tidak dapat dijadwalkan.',
-            ]);
-        }
-
-        $dutySchedule->update($validated);
-
-        return redirect()
-            ->route('admin.duty-schedules.index')
-            ->with('success', 'Jadwal piket berhasil diperbarui.');
+        $validated['management_member_id'] = null;
     }
+
+    $dutySchedule->update($validated);
+
+    return redirect()
+        ->route('admin.duty-schedules.index')
+        ->with('success', 'Jadwal piket berhasil diperbarui.');
+}
+
 
     public function destroy(DutySchedule $dutySchedule): RedirectResponse
     {

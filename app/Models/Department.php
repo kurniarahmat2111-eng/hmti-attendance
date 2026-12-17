@@ -24,4 +24,9 @@ class Department extends Model
     {
         return $this->hasMany(ManagementMember::class);
     }
+
+    public function dutySchedules(): HasMany
+    {
+        return $this->hasMany(DutySchedule::class);
+    }
 }

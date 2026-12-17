@@ -125,6 +125,25 @@
             margin-top: 6px;
         }
 
+        .info {
+            background: #eff6ff;
+            color: #1e40af;
+            padding: 13px 15px;
+            border-radius: 8px;
+            font-size: 13px;
+            line-height: 1.6;
+            margin-bottom: 20px;
+        }
+
+        .alert-error {
+            background: #fee2e2;
+            color: #991b1b;
+            padding: 13px 16px;
+            border-radius: 8px;
+            margin-bottom: 18px;
+            font-size: 13px;
+        }
+
         .actions {
             display: flex;
             gap: 10px;
@@ -149,15 +168,6 @@
         .btn-secondary {
             background: #e2e8f0;
             color: #334155;
-        }
-
-        .alert-error {
-            background: #fee2e2;
-            color: #991b1b;
-            padding: 13px 16px;
-            border-radius: 8px;
-            margin-bottom: 18px;
-            font-size: 13px;
         }
 
         @media(max-width: 600px) {
@@ -204,7 +214,7 @@
 
     <div class="heading">
         <h1>Edit Jadwal Piket</h1>
-        <p>Perbarui informasi jadwal tugas anggota pengurus.</p>
+        <p>Perbarui informasi jadwal piket pengurus HMTI FT UNAND.</p>
     </div>
 
     <section class="card">
@@ -224,17 +234,38 @@
             @csrf
             @method('PUT')
 
+            @if($dutySchedule->department_id)
+                <div class="info">
+                    <strong>Jadwal Piket Departemen</strong><br>
+                    Seluruh anggota aktif departemen yang dipilih, termasuk
+                    Kepala Departemen dan Sekretaris Departemen, wajib mengikuti
+                    jadwal piket ini.
+                </div>
+            @else
+                <div class="info">
+                    <strong>Jadwal Piket Individu (Data Lama)</strong><br>
+                    Penugasan individu lama dipertahankan agar riwayat jadwal
+                    dan absensinya tidak berubah.
+                </div>
+            @endif
+
             <div class="form-group">
                 <label for="management_period_id">Periode Kepengurusan</label>
 
                 <select name="management_period_id" id="management_period_id" required>
-                    @foreach($periods as $period)
-                        <option value="{{ $period->id }}"
-                            {{ old('management_period_id', $dutySchedule->management_period_id) == $period->id ? 'selected' : '' }}>
-                            {{ $period->name }}
-                            {{ $period->is_active ? '(Aktif)' : '' }}
+                    @if($dutySchedule->department_id)
+                        @foreach($periods as $period)
+                            <option value="{{ $period->id }}"
+                                {{ old('management_period_id', $dutySchedule->management_period_id) == $period->id ? 'selected' : '' }}>
+                                {{ $period->name }}
+                                {{ $period->is_active ? '(Aktif)' : '' }}
+                            </option>
+                        @endforeach
+                    @else
+                        <option value="{{ $dutySchedule->management_period_id }}" selected>
+                            {{ $dutySchedule->managementPeriod->name ?? 'Periode lama' }}
                         </option>
-                    @endforeach
+                    @endif
                 </select>
 
                 @error('management_period_id')
@@ -242,26 +273,34 @@
                 @enderror
             </div>
 
-            <div class="form-group">
-                <label for="management_member_id">Anggota yang Bertugas</label>
+            @if($dutySchedule->department_id)
+                <div class="form-group">
+                    <label for="department_id">Departemen yang Bertugas</label>
 
-                <select name="management_member_id" id="management_member_id" required>
-                    @foreach($managementMembers as $managementMember)
-                        <option
-                            value="{{ $managementMember->id }}"
-                            data-period="{{ $managementMember->management_period_id }}"
-                            {{ old('management_member_id', $dutySchedule->management_member_id) == $managementMember->id ? 'selected' : '' }}
-                        >
-                            {{ $managementMember->member->name }}
-                            - {{ $managementMember->position->name }}
-                        </option>
-                    @endforeach
-                </select>
+                    <select name="department_id" id="department_id" required>
+                        @foreach($departments as $department)
+                            <option value="{{ $department->id }}"
+                                {{ old('department_id', $dutySchedule->department_id) == $department->id ? 'selected' : '' }}>
+                                {{ $department->name }}
+                                {{ $department->is_active ? '' : '(Tidak Aktif)' }}
+                            </option>
+                        @endforeach
+                    </select>
 
-                @error('management_member_id')
-                    <div class="error">{{ $message }}</div>
-                @enderror
-            </div>
+                    @error('department_id')
+                        <div class="error">{{ $message }}</div>
+                    @enderror
+                </div>
+            @else
+                <div class="form-group">
+                    <label>Anggota yang Bertugas (Jadwal Lama)</label>
+                    <input
+                        type="text"
+                        value="{{ $dutySchedule->managementMember->member->name ?? 'Anggota tidak tersedia' }} - {{ $dutySchedule->managementMember->position->name ?? 'Jabatan tidak tersedia' }}"
+                        readonly
+                    >
+                </div>
+            @endif
 
             <div class="form-row">
                 <div class="form-group">
@@ -348,7 +387,7 @@
                     name="location"
                     id="location"
                     value="{{ old('location', $dutySchedule->location) }}"
-                    placeholder="Contoh: Sekretariat HMTI"
+                    placeholder="Contoh: Sekretariat HMTI FT UNAND"
                 >
 
                 @error('location')
@@ -386,29 +425,6 @@
     </section>
 
 </main>
-
-<script>
-    const periodSelect = document.getElementById('management_period_id');
-    const memberSelect = document.getElementById('management_member_id');
-
-    function filterMembers() {
-        const selectedPeriod = periodSelect.value;
-
-        Array.from(memberSelect.options).forEach(option => {
-            if (!option.value) return;
-
-            option.hidden = selectedPeriod !== ''
-                && option.dataset.period !== selectedPeriod;
-
-            if (option.hidden && option.selected) {
-                memberSelect.value = '';
-            }
-        });
-    }
-
-    periodSelect.addEventListener('change', filterMembers);
-    filterMembers();
-</script>
 
 </body>
 </html>

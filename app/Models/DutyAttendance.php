@@ -13,12 +13,20 @@ class DutyAttendance extends Model
         'attended_at',
         'attendance_method',
         'notes',
+        'latitude',
+        'longitude',
+        'accuracy_meters',
+        'distance_meters',
     ];
 
     protected function casts(): array
     {
         return [
             'attended_at' => 'datetime',
+            'latitude' => 'decimal:7',
+            'longitude' => 'decimal:7',
+            'accuracy_meters' => 'decimal:2',
+            'distance_meters' => 'decimal:2',
         ];
     }
 

@@ -125,6 +125,17 @@
             gap: 15px;
         }
 
+        .info-box {
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            color: #1e40af;
+            padding: 13px 15px;
+            border-radius: 8px;
+            font-size: 13px;
+            line-height: 1.6;
+            margin-bottom: 20px;
+        }
+
         .actions {
             display: flex;
             gap: 10px;
@@ -204,7 +215,7 @@
 
     <div class="heading">
         <h1>Tambah Jadwal Piket</h1>
-        <p>Atur jadwal tugas anggota pengurus HMTI FT UNAND.</p>
+        <p>Atur jadwal piket berdasarkan departemen HMTI FT UNAND.</p>
     </div>
 
     <section class="card">
@@ -212,6 +223,7 @@
         @if($errors->any())
             <div class="alert-error">
                 <strong>Terjadi kesalahan:</strong>
+
                 <ul style="margin: 8px 0 0 20px;">
                     @foreach($errors->all() as $error)
                         <li>{{ $error }}</li>
@@ -220,18 +232,34 @@
             </div>
         @endif
 
+        <div class="info-box">
+            <strong>Informasi:</strong>
+            Seluruh anggota aktif departemen yang dipilih wajib melaksanakan
+            piket, termasuk Kepala Departemen dan Sekretaris Departemen.
+            Kehadiran setiap anggota akan dicatat secara individual.
+        </div>
+
         <form action="{{ route('admin.duty-schedules.store') }}" method="POST">
             @csrf
 
+            <!-- PERIODE KEPENGURUSAN -->
             <div class="form-group">
-                <label for="management_period_id">Periode Kepengurusan</label>
+                <label for="management_period_id">
+                    Periode Kepengurusan
+                </label>
 
-                <select name="management_period_id" id="management_period_id" required>
+                <select
+                    name="management_period_id"
+                    id="management_period_id"
+                    required
+                >
                     <option value="">-- Pilih Periode --</option>
 
                     @foreach($periods as $period)
-                        <option value="{{ $period->id }}"
-                            {{ old('management_period_id', $period->is_active ? $period->id : '') == $period->id ? 'selected' : '' }}>
+                        <option
+                            value="{{ $period->id }}"
+                            {{ old('management_period_id', $period->is_active ? $period->id : '') == $period->id ? 'selected' : '' }}
+                        >
                             {{ $period->name }}
                             {{ $period->is_active ? '(Aktif)' : '' }}
                         </option>
@@ -243,30 +271,37 @@
                 @enderror
             </div>
 
+            <!-- DEPARTEMEN -->
             <div class="form-group">
-                <label for="management_member_id">Anggota yang Bertugas</label>
+                <label for="department_id">
+                    Departemen yang Bertugas
+                </label>
 
-                <select name="management_member_id" id="management_member_id" required>
-                    <option value="">-- Pilih Anggota Pengurus --</option>
+                <select
+                    name="department_id"
+                    id="department_id"
+                    required
+                >
+                    <option value="">-- Pilih Departemen --</option>
 
-                    @foreach($managementMembers as $managementMember)
+                    @foreach($departments as $department)
                         <option
-                            value="{{ $managementMember->id }}"
-                            data-period="{{ $managementMember->management_period_id }}"
-                            {{ old('management_member_id') == $managementMember->id ? 'selected' : '' }}
+                            value="{{ $department->id }}"
+                            {{ old('department_id') == $department->id ? 'selected' : '' }}
                         >
-                            {{ $managementMember->member->name }}
-                            - {{ $managementMember->position->name }}
+                            {{ $department->name }}
                         </option>
                     @endforeach
                 </select>
 
-                @error('management_member_id')
+                @error('department_id')
                     <div class="error">{{ $message }}</div>
                 @enderror
             </div>
 
+            <!-- TANGGAL DAN STATUS -->
             <div class="form-row">
+
                 <div class="form-group">
                     <label for="duty_date">Tanggal Piket</label>
 
@@ -287,18 +322,24 @@
                     <label for="status">Status Jadwal</label>
 
                     <select name="status" id="status" required>
-                        <option value="scheduled"
-                            {{ old('status', 'scheduled') == 'scheduled' ? 'selected' : '' }}>
+                        <option
+                            value="scheduled"
+                            {{ old('status', 'scheduled') == 'scheduled' ? 'selected' : '' }}
+                        >
                             Dijadwalkan
                         </option>
 
-                        <option value="completed"
-                            {{ old('status') == 'completed' ? 'selected' : '' }}>
+                        <option
+                            value="completed"
+                            {{ old('status') == 'completed' ? 'selected' : '' }}
+                        >
                             Selesai
                         </option>
 
-                        <option value="cancelled"
-                            {{ old('status') == 'cancelled' ? 'selected' : '' }}>
+                        <option
+                            value="cancelled"
+                            {{ old('status') == 'cancelled' ? 'selected' : '' }}
+                        >
                             Dibatalkan
                         </option>
                     </select>
@@ -307,9 +348,12 @@
                         <div class="error">{{ $message }}</div>
                     @enderror
                 </div>
+
             </div>
 
+            <!-- JAM PIKET -->
             <div class="form-row">
+
                 <div class="form-group">
                     <label for="start_time">Jam Mulai</label>
 
@@ -341,8 +385,10 @@
                         <div class="error">{{ $message }}</div>
                     @enderror
                 </div>
+
             </div>
 
+            <!-- LOKASI -->
             <div class="form-group">
                 <label for="location">Lokasi Piket</label>
 
@@ -359,6 +405,7 @@
                 @enderror
             </div>
 
+            <!-- CATATAN -->
             <div class="form-group">
                 <label for="notes">Catatan</label>
 
@@ -373,15 +420,20 @@
                 @enderror
             </div>
 
+            <!-- TOMBOL -->
             <div class="actions">
+
                 <button type="submit" class="btn btn-primary">
                     Simpan Jadwal
                 </button>
 
-                <a href="{{ route('admin.duty-schedules.index') }}"
-                   class="btn btn-secondary">
+                <a
+                    href="{{ route('admin.duty-schedules.index') }}"
+                    class="btn btn-secondary"
+                >
                     Batal
                 </a>
+
             </div>
 
         </form>
@@ -389,30 +441,6 @@
     </section>
 
 </main>
-
-<script>
-    const periodSelect = document.getElementById('management_period_id');
-    const memberSelect = document.getElementById('management_member_id');
-
-    function filterMembers() {
-        const selectedPeriod = periodSelect.value;
-
-        Array.from(memberSelect.options).forEach(option => {
-            if (!option.value) return;
-
-            option.hidden = selectedPeriod !== ''
-                && option.dataset.period !== selectedPeriod;
-
-            if (option.hidden && option.selected) {
-                memberSelect.value = '';
-            }
-        });
-    }
-
-    periodSelect.addEventListener('change', filterMembers);
-
-    filterMembers();
-</script>
 
 </body>
 </html>

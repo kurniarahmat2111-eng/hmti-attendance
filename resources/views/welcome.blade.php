@@ -363,9 +363,10 @@
                 Manajemen Kegiatan
             </a>
 
-            <a href="#">
-                Absensi Piket
-            </a>
+            <a href="{{ route('admin.duty-schedules.index') }}"
+   class="{{ request()->routeIs('admin.duty-schedules.*') ? 'active' : '' }}">
+    Absensi Piket
+</a>
 
             <a href="#">
                 QR Scanner
